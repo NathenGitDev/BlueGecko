@@ -982,6 +982,15 @@ struct nsPurpleBuffer {
     AutoFlushAndDisableNurseryPurpleBuffer arNursery;
 
     MOZ_RELEASE_ASSERT(!mVisiting);
+
+    // If every entry has already been removed, there is nothing to visit.
+    // Release any segments containing only cleared entries without scanning
+    // them one by one.
+    if (!mCount) {
+      FreeBlocks();
+      return;
+    }
+
     AutoRestore<bool> arVisiting(mVisiting);
     mVisiting = true;
 
