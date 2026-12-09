@@ -43,3 +43,26 @@ For each experiment, record:
 - CPU time and wakeups
 - Responsiveness and correctness results
 - Before/after comparison, variance, and known limitations
+
+## Initial subsystem inspection: cycle collector
+
+The first source-level inspection is focused on `xpcom/base/nsCycleCollector.cpp`.
+
+### Structures observed
+
+- The main-thread nursery purple buffer is a process-global fixed array of 2,048 entries. Each entry stores three pointers; on a 64-bit build this is approximately 48 KiB of process-lifetime storage.
+- The cycle-collector graph uses edge blocks containing 16,384 pointer-sized entries. A block is allocated when the graph builder needs more capacity; on a 64-bit build the pointer array alone is approximately 128 KiB per block.
+- The graph's dynamically allocated storage is included in the `explicit/cycle-collector/graph` memory report.
+- The regular purple-buffer storage is included in `explicit/cycle-collector/purple-buffer`. The separate process-global nursery array is not included in the `mPurpleBuf` size calculation, so that reporter alone does not account for the full purple-buffer-related footprint.
+
+### Existing observability
+
+- `nsCycleCollector::CollectReports` exposes collector-object, graph, and purple-buffer memory reports.
+- Cycle-collector profiler markers and Glean telemetry already record collection slices, pause durations, total collection time, and forget-skippable timing.
+- `MOZ_CCTIMER` enables cycle-collector timing output.
+
+### Next measurement, not a tuning change
+
+Record the three explicit cycle-collector reports during repeatable workloads: idle startup, one active content-heavy tab, several tabs with repeated navigation, and after closing those tabs and allowing collection to finish. Correlate the reports with cycle-collector profiler markers and process memory. Specifically determine whether graph allocations return to zero while idle, how the dynamic purple buffer grows and compacts, and whether the fixed nursery array's roughly 48 KiB baseline is material relative to the process footprint.
+
+Do not change the nursery capacity or edge-block size until those measurements show a real trade-off worth addressing. Any later change must retain cycle-collector correctness and be covered by focused tests.
