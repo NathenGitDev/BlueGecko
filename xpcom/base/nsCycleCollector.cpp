@@ -962,7 +962,9 @@ struct nsPurpleBuffer {
       if (NS_IsMainThread()) {
         mNurseryEnabled.emplace(gNurseryPurpleBufferEnabled);
         gNurseryPurpleBufferEnabled = false;
-        ClearNurseryPurpleBuffer();
+        if (gNurseryPurpleBufferEntryCount) {
+          ClearNurseryPurpleBuffer();
+        }
       }
     }
 
